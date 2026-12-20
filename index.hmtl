@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Sistem Kontrol Suhu Ruangan</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warm: #fb923c;
+      --sp: #facc15;
+      --power: #34d399;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 { font-size: 1.2rem; }
+    header p { font-size: 0.85rem; color: var(--muted); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover { background: #475569; }
+    button.primary { background: #0284c7; border-color: #38bdf8; }
+    button.danger { background: #991b1b; border-color: #f87171; }
+    button.mode.active {
+      background: #0ea5e9;
+      border-color: #7dd3fc;
+      color: #082f49;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .metric {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .metric-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .metric-val { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 850px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .room-box {
+      border-radius: 10px;
+      height: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+      border: 2px solid #475569;
+      transition: background 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ac-unit {
+      background: #e2e8f0;
+      color: #0f172a;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .ac-badge {
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 0.72rem;
+      background: #cbd5e1;
+    }
+
+    .ac-badge.on { background: #0284c7; color: #fff; }
+    .ac-badge.heat { background: #ea580c; color: #fff; }
+
+    .room-temp {
+      text-align: center;
+      font-size: 2.6rem;
+      font-weight: 800;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .room-sub {
+      text-align: center;
+      font-size: 0.8rem;
+      background: rgba(15, 23, 42, 0.65);
+      padding: 4px 10px;
+      border-radius: 99px;
+      align-self: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 260px;
+      background: #0b1120;
+      border-radius: 8px;
+    }
+
+    .legend { display: flex; gap: 12px; font-size: 0.75rem; color: var(--muted); }
+    .dot { width: 10px; height: 3px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .ctrl-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      margin-bottom: 4px;
+    }
+
+    .ctrl-header span:last-child { color: var(--accent); font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Simulasi Sistem Kontrol Suhu Ruangan</h1>
+        <p>Perbandingan kontrol Termostat (On-Off) dan PID secara real-time</p>
+      </div>
+      <div class="actions">
+        <button id="toggleBtn" class="primary">Jeda</button>
+        <button id="windowBtn" class="danger">Buka Jendela (Gangguan)</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </header>
+
+    <section class="metrics">
+      <div class="metric">
+        <div class="metric-label">Suhu Ruang (PV)</div>
+        <div class="metric-val" id="mTemp" style="color: var(--accent);">30.0 °C</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Target Suhu (SP)</div>
+        <div class="metric-val" id="mSp" style="color: var(--sp);">22.0 °C</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Error (SP - PV)</div>
+        <div class="metric-val" id="mErr">-8.0 °C</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Daya AC</div>
+        <div class="metric-val" id="mPower" style="color: var(--power);">0%</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Suhu Luar</div>
+        <div class="metric-val" id="mAmb" style="color: var(--warm);">32.0 °C</div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Visualisasi Ruangan</div>
+        <div class="room-box" id="roomBox">
+          <div class="ac-unit">
+            <span>Unit AC</span>
+            <span class="ac-badge" id="acBadge">STANDBY</span>
+          </div>
+          <div class="room-temp" id="roomTemp">30.0°C</div>
+          <div class="room-sub" id="windowStatus">Jendela: Tertutup</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          Grafik Suhu Real-Time
+          <div class="legend">
+            <span><i class="dot" style="background: var(--accent);"></i>Suhu Ruang</span>
+            <span><i class="dot" style="background: var(--sp);"></i>Target</span>
+            <span><i class="dot" style="background: var(--power);"></i>Daya AC</span>
+          </div>
+        </div>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="mode-bar">
+        <span style="font-size: 0.85rem; color: var(--muted);">Mode Kontrol:</span>
+        <button class="mode active" data-mode="pid">PID (Halus)</button>
+        <button class="mode" data-mode="onoff">On-Off (Termostat)</button>
+      </div>
+
+      <div class="controls">
+        <div>
+          <div class="ctrl-header">
+            <label for="spSlider">Target Suhu (SP)</label>
+            <span id="spVal">22 °C</span>
+          </div>
+          <input type="range" id="spSlider" min="16" max="30" step="0.5" value="22" />
+        </div>
+
+        <div>
+          <div class="ctrl-header">
+            <label for="ambSlider">Suhu Luar</label>
+            <span id="ambVal">32 °C</span>
+          </div>
+          <input type="range" id="ambSlider" min="20" max="42" step="1" value="32" />
+        </div>
+
+        <div id="kpWrap">
+          <div class="ctrl-header">
+            <label for="kpSlider">Kp (Proporsional)</label>
+            <span id="kpVal">22</span>
+          </div>
+          <input type="range" id="kpSlider" min="2" max="50" step="1" value="22" />
+        </div>
+
+        <div id="kiWrap">
+          <div class="ctrl-header">
+            <label for="kiSlider">Ki (Integral)</label>
+            <span id="kiVal">3.0</span>
+          </div>
+          <input type="range" id="kiSlider" min="0" max="12" step="0.5" value="3" />
+        </div>
+
+        <div id="hystWrap" style="display: none;">
+          <div class="ctrl-header">
+            <label for="hystSlider">Histeresis (±°C)</label>
+            <span id="hystVal">1.0 °C</span>
+          </div>
+          <input type="range" id="hystSlider" min="0.2" max="3" step="0.2" value="1" />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      running: true,
+      mode: "pid",
+      temp: 30,
+      sp: 22,
+      amb: 32,
+      kp: 22,
+      ki: 3,
+      hyst: 1.0,
+      integral: 0,
+      power: 0,
+      acOn: false,
+      windowTimer: 0,
+      history: []
+    };
+
+    const MAX_PTS = 240;
+    const dt = 0.08;
+
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      const r = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, r.width * dpr);
+      canvas.height = Math.max(1, r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: r.width, h: r.height };
+    }
+    let dim = resize();
+    window.addEventListener("resize", () => (dim = resize()));
+
+    const spSlider = document.getElementById("spSlider");
+    const ambSlider = document.getElementById("ambSlider");
+    const kpSlider = document.getElementById("kpSlider");
+    const kiSlider = document.getElementById("kiSlider");
+    const hystSlider = document.getElementById("hystSlider");
+
+    spSlider.oninput = () => {
+      state.sp = Number(spSlider.value);
+      document.getElementById("spVal").textContent = `${state.sp} °C`;
+    };
+    ambSlider.oninput = () => {
+      state.amb = Number(ambSlider.value);
+      document.getElementById("ambVal").textContent = `${state.amb} °C`;
+    };
+    kpSlider.oninput = () => {
+      state.kp = Number(kpSlider.value);
+      document.getElementById("kpVal").textContent = state.kp;
+    };
+    kiSlider.oninput = () => {
+      state.ki = Number(kiSlider.value);
+      document.getElementById("kiVal").textContent = state.ki.toFixed(1);
+    };
+    hystSlider.oninput = () => {
+      state.hyst = Number(hystSlider.value);
+      document.getElementById("hystVal").textContent = `${state.hyst.toFixed(1)} °C`;
+    };
+
+    document.querySelectorAll(".mode").forEach((btn) => {
+      btn.onclick = () => {
+        state.mode = btn.dataset.mode;
+        state.integral = 0;
+        document.querySelectorAll(".mode").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const isPid = state.mode === "pid";
+        document.getElementById("kpWrap").style.display = isPid ? "block" : "none";
+        document.getElementById("kiWrap").style.display = isPid ? "block" : "none";
+        document.getElementById("hystWrap").style.display = isPid ? "none" : "block";
+      };
+    });
+
+    document.getElementById("toggleBtn").onclick = (e) => {
+      state.running = !state.running;
+      e.target.textContent = state.running ? "Jeda" : "Mulai";
+    };
+
+    document.getElementById("windowBtn").onclick = () => {
+      state.windowTimer = 4.0;
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      state.temp = 30;
+      state.integral = 0;
+      state.power = 0;
+      state.acOn = false;
+      state.windowTimer = 0;
+      state.history = [];
+    };
+
+    function step() {
+      // Positif jika suhu ruang lebih panas dari target (butuh pendinginan)
+      const coolError = state.temp - state.sp;
+
+      if (state.mode === "pid") {
+        state.integral += coolError * dt;
+        state.integral = Math.max(-30, Math.min(30, state.integral));
+        const raw = state.kp * coolError + state.ki * state.integral;
+        state.power = Math.max(0, Math.min(100, raw));
+        state.acOn = state.power > 2;
+      } else {
+        if (state.temp > state.sp + state.hyst) state.acOn = true;
+        else if (state.temp < state.sp - state.hyst) state.acOn = false;
+        state.power = state.acOn ? 100 : 0;
+      }
+
+      const heatLeakRate = state.windowTimer > 0 ? 0.55 : 0.14;
+      if (state.windowTimer > 0) state.windowTimer = Math.max(0, state.windowTimer - dt);
+
+      const dTemp = (heatLeakRate * (state.amb - state.temp) - 0.045 * state.power) * dt;
+      state.temp = Math.max(12, Math.min(45, state.temp + dTemp));
+
+      state.history.push({ temp: state.temp, sp: state.sp, power: state.power });
+      if (state.history.length > MAX_PTS) state.history.shift();
+
+      // Update UI
+      document.getElementById("mTemp").textContent = `${state.temp.toFixed(1)} °C`;
+      document.getElementById("mSp").textContent = `${state.sp.toFixed(1)} °C`;
+      document.getElementById("mErr").textContent = `${(state.sp - state.temp).toFixed(1)} °C`;
+      document.getElementById("mPower").textContent = `${Math.round(state.power)}%`;
+      document.getElementById("mAmb").textContent = `${state.amb.toFixed(1)} °C`;
+      document.getElementById("roomTemp").textContent = `${state.temp.toFixed(1)}°C`;
+
+      const badge = document.getElementById("acBadge");
+      badge.textContent = state.acOn ? `COOLING ${Math.round(state.power)}%` : "STANDBY";
+      badge.className = state.acOn ? "ac-badge on" : "ac-badge";
+
+      const winStatus = document.getElementById("windowStatus");
+      winStatus.textContent = state.windowTimer > 0
+        ? "Jendela: TERBUKA (panas masuk!)"
+        : "Jendela: Tertutup";
+
+      // Room color from blue (16C) to orange-red (36C)
+      const norm = Math.max(0, Math.min(1, (state.temp - 16) / 20));
+      const hue = Math.round(205 - norm * 185);
+      document.getElementById("roomBox").style.background =
+        `linear-gradient(160deg, hsl(${hue}, 65%, 36%), hsl(${hue}, 55%, 22%))`;
+    }
+
+    function draw() {
+      const { w, h } = dim;
+      ctx.clearRect(0, 0, w, h);
+      const padL = 38, padR = 14, padT = 16, padB = 22;
+      const cw = w - padL - padR;
+      const ch = h - padT - padB;
+
+      // Grid suhu 15 - 40 C
+      ctx.strokeStyle = "#1e293b";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "right";
+      for (let t = 15; t <= 40; t += 5) {
+        const y = padT + ch * (1 - (t - 15) / 25);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(`${t}°`, padL - 6, y + 3);
+      }
+
+      if (state.history.length < 2) return;
+
+      // Daya AC (skala 0-100% di area grafik)
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.5)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      state.history.forEach((p, i) => {
+        const x = padL + (i / (MAX_PTS - 1)) * cw;
+        const y = padT + ch * (1 - p.power / 100);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Target SP
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      state.history.forEach((p, i) => {
+        const x = padL + (i / (MAX_PTS - 1)) * cw;
+        const y = padT + ch * (1 - (p.sp - 15) / 25);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      // Suhu Ruang PV
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      state.history.forEach((p, i) => {
+        const x = padL + (i / (MAX_PTS - 1)) * cw;
+        const y = padT + ch * (1 - (p.temp - 15) / 25);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function loop() {
+      if (state.running) step();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
